@@ -10,7 +10,7 @@ import numpy as np
 
 
 # ---- 入力条件 ---------------------------------------------------------------
-CSV_PATH = Path(__file__).with_name("全体アセンブリ_燃焼終了時 v5_slice_mass_debug.csv")
+CSV_PATH = Path(__file__).with_name("アセンブリ_slice_mass_debug.csv")
 OUTPUT_CSV = Path(__file__).with_name("5def2_bending_moment_distribution.csv")
 OUTPUT_PNG = Path(__file__).with_name("5def2_bending_moment_distribution.png")
 COMPARISON_PNG = Path(__file__).with_name("5def2_point_load_moment_comparison.png")
@@ -21,7 +21,7 @@ XF = 0.0804  # N_F の作用位置
 # 1.595はFusion上でのノーズ先端位置．
 
 # 5def1.py と同じ空力荷重条件。
-S = math.pi * 0.055**2
+S = math.pi * (0.112 / 2)**2
 RHO_AIR = 1.23
 VX = 51.0
 VY = 9.000
