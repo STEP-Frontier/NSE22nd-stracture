@@ -18,7 +18,7 @@ COMPARISON_PNG = Path(__file__).with_name("5def2_point_load_moment_comparison.pn
 # 機体軸x [m]。Fusion CSVのZ軸を機体軸xとして扱う。
 XN = 1.5312  # N_N の作用位置
 XF = 0.0804  # N_F の作用位置
-# 1.595はFusion上でのノーズ先端位置．
+
 
 # 5def1.py と同じ空力荷重条件。
 S = math.pi * (0.112 / 2)**2
@@ -34,15 +34,11 @@ CNF = 7.102
 FUSION_INERTIA_G_MM2 = None
 
 def normal_forces():
-    """同一方向を正とする符号規約でN_N, N_Fを返す。
-
-    w_xを正、空力点荷重N_N/N_Fを負とするため、空力式で得た大きさに
-    負符号を付けて返す。
-    """
+    """審査書の法線力方向を正としてN_N, N_Fを返す。"""
     alpha_rad = math.atan2(VY, VX)
     nn_magnitude = RHO_AIR * (VX**2+VY**2) * CNN * alpha_rad * S / 2.0
     nf_magnitude = RHO_AIR * (VX**2+VY**2) * CNF * alpha_rad * S / 2.0
-    return -nn_magnitude, -nf_magnitude
+    return nn_magnitude, nf_magnitude
 
 
 def read_linear_density(csv_path: Path):
@@ -69,8 +65,7 @@ def make_grid(x_lower_m, x_upper_m):
     """CSVスライス境界とN_N/N_Fの作用位置を含む数値積分格子を作る。"""
     if not (x_lower_m[0] <= XF < XN <= x_upper_m[-1]):
         raise ValueError("XF and XN must be inside the CSV range and satisfy XF < XN.")
-    # x=0 は一点載荷試験の左側固定点でもある。CSVの先頭に質量がない
-    # 区間を追加しても、実機荷重の数値積分結果には影響しない。
+    # エンドリング端部を x=0 とし、積分はCSVの下限 x_min から開始する。
     return np.unique(np.concatenate(([0.0], x_lower_m, x_upper_m, [XF, XN])))
 
 
@@ -89,7 +84,7 @@ def integrate_shear_and_moment(grid_m, w_x_n_m, nn_n, nf_n):
     """V(x)=int(w_x dx)+N_F H(x-X_F)+N_N H(x-X_N)を数値積分する。
 
     この形は、提示された区分式を全区間で矛盾なく記述したもの。
-    - 0 <= x < X_F:       V = integral(w_x dx)
+    - x_min <= x < X_F:       V = integral(w_x dx)
     - X_F <= x < X_N:     V = N_F + integral(w_x dx)
     - X_N <= x:           V = N_N + N_F + integral(w_x dx)
     曲げモーメントは M(x)=int(V dx) として、区間一定w_xを厳密に積分する。
@@ -255,20 +250,9 @@ def main():
         raise ValueError("Mass moment of inertia about the CG must be positive.")
     qdot_rad_s2 = external_moment_nm / inertia_kg_m2
 
-    # 物理的な角加速度は qdot = M_ext / I_G。
-    # w_xは外力に釣り合う慣性力なので、慣性加速度は
-    # a_inertia(x) = lambda - qdot * (x - x_G) とする。
-    # N_N + N_F = - integral(w_x dx) を満たすlambdaを解く。
-    angular_mass_moment_kg_m = float(np.sum(segment_mass_kg * (x_segment_m - xg_m)))
-    lambda_m_s2 = (
-        -(nn_n + nf_n) + qdot_rad_s2 * angular_mass_moment_kg_m
-    ) / mass_kg
-    inertial_acceleration_m_s2 = lambda_m_s2 - qdot_rad_s2 * (x_segment_m - xg_m)
-    if np.any(inertial_acceleration_m_s2 < 0.0):
-        print(
-            "Warning: derived qdot makes w_x negative in part of the body; "
-            "the signed distribution is retained for the physical integration."
-        )
+    # 法線力方向の並進加速度 a と角加速度 beta から慣性力を求める。
+    a_m_s2 = (nn_n + nf_n) / mass_kg
+    inertial_acceleration_m_s2 = -(a_m_s2 + qdot_rad_s2 * (x_segment_m - xg_m))
     w_x_n_m = rho_x_kg_m * inertial_acceleration_m_s2
     shear_n, moment_nm = integrate_shear_and_moment(grid_m, w_x_n_m, nn_n, nf_n)
     test_load_n, test_moment_nm = point_load_test_moment(grid_m, moment_nm, xg_m)
@@ -298,8 +282,8 @@ def main():
     print(f"Mass moment of inertia I_G: {inertia_kg_m2 * 1.0e9:.6f} g mm^2")
     print(f"N_N: {nn_n:.6f} N, N_F: {nf_n:.6f} N")
     print(f"External moment about CG: {external_moment_nm:.6f} N m")
-    print(f"qdot: {qdot_rad_s2:.6f} rad/s^2")
-    print(f"lambda: {lambda_m_s2:.6f} m/s^2")
+    print(f"beta: {qdot_rad_s2:.6f} rad/s^2")
+    print(f"a: {a_m_s2:.6f} m/s^2")
     print(f"Integral w_x dx: {resultant_w_n:.6f} N")
     print(f"Force balance N_N + N_F + integral(w_x dx): {nn_n + nf_n + resultant_w_n:.6e} N")
     print(f"End shear V(L): {shear_n[-1]:.6e} N")
