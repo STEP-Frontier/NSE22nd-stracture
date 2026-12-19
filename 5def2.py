@@ -16,17 +16,17 @@ OUTPUT_PNG = Path(__file__).with_name("5def2_bending_moment_distribution.png")
 COMPARISON_PNG = Path(__file__).with_name("5def2_point_load_moment_comparison.png")
 
 # 機体軸x [m]。Fusion CSVのZ軸を機体軸xとして扱う。
-XN = 1.595-0.166  # N_N の作用位置
-XF = 1.595-1.354  # N_F の作用位置
+XN = 1.5312  # N_N の作用位置
+XF = 0.0804  # N_F の作用位置
 # 1.595はFusion上でのノーズ先端位置．
 
 # 5def1.py と同じ空力荷重条件。
-S = math.pi * 0.06**2
+S = math.pi * 0.055**2
 RHO_AIR = 1.23
-VX = 49.897
+VX = 51.0
 VY = 9.000
 CNN = 2.00
-CNF = 8.33
+CNF = 7.102
 
 # Fusion 360から取得した重心まわりのピッチ慣性モーメントを入力する欄。
 # 単位は Fusion出力と同じ g mm^2。None の場合はCSV質量分布から算出する。
